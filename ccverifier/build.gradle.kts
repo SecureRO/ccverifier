@@ -11,7 +11,7 @@ android {
     }
 
     defaultConfig {
-        minSdk = 24
+        minSdk = 21
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
         consumerProguardFiles("consumer-rules.pro")
@@ -49,8 +49,8 @@ publishing {
         create<MavenPublication>("bar") {
             groupId = "io.securero"
             artifactId = "ccverifier"
-            version = "1.0.0"
-            artifact("$buildDir/outputs/aar/ccverifier-release.aar")
+            version = "1.0.1"
+            artifact("${buildDir}/outputs/aar/ccverifier-release.aar")
 
             pom.withXml {
                 val dependenciesNode = asNode().appendNode("dependencies")
