@@ -1,0 +1,47 @@
+# Publishes a ccverifier version to Wharf (sdk.betterbehave.ai), so customers resolving the
+# collector through Wharf also get its io.securero:ccverifier dependency.
+#
+# Tag the version (e.g. 1.0.1). The job copies that version's files from the Azure Artifacts feed
+# unchanged, so Wharf serves the same bytes customers already have.
+# ponytail: mirror only. When ccverifier gets a new version, add a build step that publishes it to
+# both places (the Azure feed is retired in Wharf phase P5).
+name: Release
+
+on:
+  push:
+    tags: ['[0-9]+.[0-9]+.[0-9]+']
+
+permissions: {}
+
+jobs:
+  wharf:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      id-token: write # GitHub OIDC token for Wharf (audience "wharf")
+    steps:
+      - name: Copy the version from Azure Artifacts
+        env:
+          VERSION: ${{ github.ref_name }}
+          MAVEN_USERNAME: ${{ secrets.MAVEN_USERNAME }}
+          MAVEN_PASSWORD: ${{ secrets.MAVEN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          base="https://pkgs.dev.azure.com/securero/shared_artifacts/_packaging/securero_sdk/maven/v1/io/securero/ccverifier/$VERSION"
+          dir="wharf-repo/io/securero/ccverifier/$VERSION"
+          mkdir -p "$dir"
+          for f in "ccverifier-$VERSION.pom" "ccverifier-$VERSION.aar"; do
+            # Credentials go to curl on stdin, not on the command line.
+            printf 'user = "%s:%s"\n' "$MAVEN_USERNAME" "$MAVEN_PASSWORD" |
+              curl -K - -fsS --retry 3 -o "$dir/$f" "$base/$f"
+          done
+          ls -l "$dir"
+          sha256sum "$dir"/*
+
+      - name: Publish to Wharf
+        uses: SecureRO/wharf/.github/actions/publish@913a4aacdc851e8c4a5196fa45cccb9d7a314e17 # main 2026-12-02
+        with:
+          url: https://wharf.aks-1.cnc.prod.statsd.io
+          product: ccverifier
+          dir: wharf-repo
